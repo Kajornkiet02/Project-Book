@@ -23,7 +23,7 @@ const pic = (url, name, cls) => url
   : `<span class="${cls}" aria-hidden="true">${esc([...name][0] || '?')}</span>`;
 const row = (title, sub, extra = '', busy = false, img) =>
   `<div class="row ${busy ? 'busy' : ''}">${img === undefined ? '' : pic(img, title, 'thumb')}<div class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
-const shelf = list => `<div class="shelf">${list.map(b => `<article>${pic(b.cover_url, b.title, 'cover')}
+const shelf = list => `<div class="shelf">${list.map(b => `<article data-book="${b.id}" tabindex="0" role="button">${pic(b.cover_url, b.title, 'cover')}
   <b>${esc(b.title)}</b><small>${esc(b.author)}</small>
   <small class="tag ${b.status === 'available' ? '' : 'busy'}">${state(b)}</small></article>`).join('')}</div>`;
 const fileField = label => `<label>${label} (JPG, PNG, WEBP ไม่เกิน 2 MB)<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>`;
@@ -164,8 +164,8 @@ const staff = {
 };
 
 const menus = {
-  member: { home:'หน้าหลัก', books:'หนังสือ', borrow:'ยืม', return:'คืน', history:'ประวัติ', profile:'โปรไฟล์' },
-  admin: { home:'หน้าหลัก', members:'สมาชิก', add:'เพิ่มหนังสือ', borrowed:'ถูกยืม', profile:'โปรไฟล์' }
+  member: { home:'หน้าหลัก', books:'หนังสือ', borrow:'ยืม', return:'คืน', history:'ประวัติ' },
+  admin: { home:'หน้าหลัก', members:'สมาชิก', add:'เพิ่มหนังสือ', borrowed:'ถูกยืม' }
 };
 
 async function route() {
@@ -175,8 +175,35 @@ async function route() {
   nav.hidden = logout.hidden = !me;
   nav.innerHTML = me ? Object.entries(menus[me.role]).map(([k, t]) =>
     `<a href="#${k}" class="${k === current ? 'on' : ''}">${t}</a>`).join('') : '';
+  chip.hidden = !me;
+  if (me) chip.innerHTML = pic(me.avatar_url, me.full_name, 'mini') + `<span>${esc(me.full_name)}</span>`;
+  if (box.open) box.close();
   await pages[current]();
 }
+
+const chip = document.createElement('a');
+chip.href = '#profile'; chip.className = 'chip'; chip.title = 'แก้ไขโปรไฟล์';
+logout.before(chip);
+const box = document.createElement('dialog');
+document.body.append(box);
+
+async function detail(id) {
+  const b = await run(db.from('books').select('*').eq('id', id).single());
+  const canBorrow = me.role === 'member' && b.status === 'available';
+  box.innerHTML = `${pic(b.cover_url, b.title, 'cover')}<h2>${esc(b.title)}</h2>
+    <p>ผู้แต่ง: ${esc(b.author)}<br>รหัสหนังสือ: ${b.id}<br>สถานะ: ${state(b)}</p>
+    <div class="actions">${canBorrow ? '<button id="take">ยืมเล่มนี้</button>' : ''}<button id="shut">ปิด</button></div>`;
+  box.querySelector('#shut').onclick = () => box.close();
+  const take = box.querySelector('#take');
+  if (take) take.onclick = async () => {
+    take.disabled = true;
+    try { await run(db.rpc('borrow_book', { p_book: b.id })); toast('ยืมหนังสือแล้ว'); }
+    finally { box.close(); route(); }
+  };
+  if (!box.open) box.showModal();
+}
+view.onclick = e => { const a = e.target.closest('[data-book]'); if (a) detail(Number(a.dataset.book)); };
+view.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const a = e.target.closest('[data-book]'); if (a) { e.preventDefault(); detail(Number(a.dataset.book)); } } };
 
 logout.onclick = async () => { await db.auth.signOut(); me = null; location.hash = 'login'; route(); };
 

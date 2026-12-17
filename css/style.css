@@ -74,3 +74,32 @@ input:hover{background:#fffbe0}
 a:hover{color:#d9480f;text-decoration:underline wavy}
 .brand:hover{color:#ffe27a}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
+
+/* โปรไฟล์มุมขวาบน รายละเอียดหนังสือ และแอนิเมชัน */
+header{gap:10px;position:relative;overflow:hidden}
+.brand{margin-right:auto}
+.chip{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;padding:3px 10px 3px 4px;border:1px solid #fff6;border-radius:99px;position:relative;z-index:1}
+.chip:hover{background:#ffffff30;color:#ffe27a}
+.chip span:last-child{max-width:130px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mini{width:32px;height:32px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#f59b23;font-weight:700}
+.shelf article{cursor:pointer}
+dialog{width:min(340px,92vw);border:3px solid #1f5fc4;border-radius:10px;background:#ece9d8;color:var(--ink);text-align:center;box-shadow:8px 8px 0 #0005}
+dialog::backdrop{background:#05245e99}
+dialog .cover{width:160px;margin:auto}
+.actions{display:flex;gap:10px;justify-content:center}
+@media (prefers-reduced-motion:no-preference){
+  body{animation:slide 4s linear infinite}
+  header::after{content:'';position:absolute;top:0;bottom:0;width:80px;left:-120px;background:linear-gradient(90deg,transparent,#fff7,transparent);animation:shine 4s ease-in-out infinite;pointer-events:none}
+  .brand::after{content:' ★';display:inline-block;color:#ffe27a;animation:blink 1.2s ease-in-out infinite}
+  .shelf article,.row{animation:pop .5s ease backwards}
+  .shelf article:nth-child(2),.row:nth-of-type(2){animation-delay:.08s}
+  .shelf article:nth-child(3),.row:nth-of-type(3){animation-delay:.16s}
+  .shelf article:nth-child(n+4),.row:nth-of-type(n+4){animation-delay:.24s}
+  .hello .avatar{animation:bob 2.5s ease-in-out infinite}
+  dialog[open]{animation:pop .3s ease}
+}
+@keyframes slide{to{background-position:68px 0}}
+@keyframes shine{50%,100%{left:110%}}
+@keyframes blink{50%{opacity:.2;transform:scale(1.4) rotate(40deg)}}
+@keyframes pop{from{opacity:0;translate:0 18px;scale:.92}}
+@keyframes bob{50%{translate:0 -6px}}
