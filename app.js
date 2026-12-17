@@ -18,8 +18,26 @@ async function run(query) {
   if (error) { toast(error.message); throw error; }
   return data;
 }
-const row = (title, sub, extra = '', busy = false) =>
-  `<div class="row ${busy ? 'busy' : ''}"><div><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
+const pic = (url, name, cls) => url
+  ? `<img class="${cls}" src="${esc(url)}" alt="">`
+  : `<span class="${cls}" aria-hidden="true">${esc([...name][0] || '?')}</span>`;
+const row = (title, sub, extra = '', busy = false, img) =>
+  `<div class="row ${busy ? 'busy' : ''}">${img === undefined ? '' : pic(img, title, 'thumb')}<div class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
+const shelf = list => `<div class="shelf">${list.map(b => `<article>${pic(b.cover_url, b.title, 'cover')}
+  <b>${esc(b.title)}</b><small>${esc(b.author)}</small>
+  <small class="tag ${b.status === 'available' ? '' : 'busy'}">${state(b)}</small></article>`).join('')}</div>`;
+const fileField = label => `<label>${label} (JPG, PNG, WEBP ไม่เกิน 2 MB)<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>`;
+
+async function upload(folder, file) {
+  if (!file || !file.size) return null;
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 2097152) {
+    toast('ใช้ไฟล์ JPG, PNG หรือ WEBP ขนาดไม่เกิน 2 MB');
+    throw new Error('invalid image');
+  }
+  const path = `${folder}/${Date.now()}.${file.type.split('/')[1]}`;
+  await run(db.storage.from('images').upload(path, file));
+  return db.storage.from('images').getPublicUrl(path).data.publicUrl;
+}
 const page = (title, rows) =>
   view.innerHTML = `<h1>${title}</h1>${rows.join('') || '<p>ยังไม่มีรายการ</p>'}`;
 const field = (label, name, type = 'text', more = '') =>
@@ -31,7 +49,7 @@ function form(title, fields, button, onSubmit, after = '') {
   f.onsubmit = async e => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(f));
-    for (const k in v) v[k] = v[k].trim();
+    for (const k in v) if (typeof v[k] === 'string') v[k] = v[k].trim();
     if (Object.values(v).some(x => !x)) return toast('กรุณากรอกข้อมูลให้ครบ');
     const btn = f.querySelector('button');
     btn.disabled = true;
@@ -69,19 +87,32 @@ const guest = {
 };
 
 const books = () => run(db.from('books').select('*').order('title'));
-const loans = () => run(db.from('loans').select('*, books(title), profiles(full_name)').order('borrowed_at', { ascending: false }));
+const loans = () => run(db.from('loans').select('*, books(title, cover_url), profiles(full_name)').order('borrowed_at', { ascending: false }));
 const state = b => b.status === 'available' ? 'ว่าง ยืมได้' : 'ถูกยืมแล้ว';
 
 async function home() {
   const list = await books();
   const free = list.filter(b => b.status === 'available').length;
-  view.innerHTML = `<h1>สวัสดี ${esc(me.full_name)}</h1>
-    <div class="stats"><span>ทั้งหมด ${list.length} เล่ม</span><span>ว่าง ${free}</span><span>ถูกยืม ${list.length - free}</span></div>
-    ${list.map(b => row(b.title, state(b), '', b.status !== 'available')).join('')}`;
+  view.innerHTML = `<section class="hello">${pic(me.avatar_url, me.full_name, 'avatar')}<h1>สวัสดี ${esc(me.full_name)}</h1></section>
+    <div class="stats"><span><b>${list.length}</b>ทั้งหมด</span><span><b>${free}</b>ว่าง</span><span><b>${list.length - free}</b>ถูกยืม</span></div>
+    ${shelf(list)}`;
+}
+
+function profile() {
+  form('โปรไฟล์ของฉัน',
+    pic(me.avatar_url, me.full_name, 'avatar big') +
+    field('ชื่อ-นามสกุล', 'full_name', 'text', `maxlength="100" value="${esc(me.full_name)}"`) +
+    fileField('เปลี่ยนรูปโปรไฟล์'), 'บันทึกโปรไฟล์', async v => {
+      const url = await upload('avatars/' + me.id, v.image);
+      await run(db.rpc('update_profile', { p_name: v.full_name, p_avatar: url }));
+      me = await run(db.from('profiles').select('*').eq('id', me.id).single());
+      toast('บันทึกโปรไฟล์แล้ว');
+      route();
+    });
 }
 
 function action(title, items, label, rpc, done) {
-  page(title, items.map(i => row(i.title, i.sub, `<button data-id="${i.id}" ${i.off ? 'disabled' : ''}>${label}</button>`, i.off)));
+  page(title, items.map(i => row(i.title, i.sub, `<button data-id="${i.id}" ${i.off ? 'disabled' : ''}>${label}</button>`, i.off, i.img)));
   view.querySelectorAll('button[data-id]').forEach(btn => btn.onclick = async () => {
     btn.disabled = true;
     try {
@@ -93,31 +124,48 @@ function action(title, items, label, rpc, done) {
 
 const member = {
   home,
-  books: async () => page('หนังสือทั้งหมด', (await books()).map(b => row(b.title, `${b.author} (${state(b)})`, '', b.status !== 'available'))),
+  books: async () => page('หนังสือทั้งหมด', [shelf(await books())]),
+  profile,
   borrow: async () => action('ยืมหนังสือ',
-    (await books()).map(b => ({ id: b.id, title: b.title, sub: state(b), off: b.status !== 'available' })),
+    (await books()).map(b => ({ id: b.id, title: b.title, img: b.cover_url, sub: state(b), off: b.status !== 'available' })),
     'ยืม', 'borrow_book', 'ยืมหนังสือแล้ว'),
   return: async () => action('คืนหนังสือ',
-    (await loans()).filter(l => !l.returned_at).map(l => ({ id: l.id, title: l.books.title, sub: 'ยืมเมื่อ ' + date(l.borrowed_at) })),
+    (await loans()).filter(l => !l.returned_at).map(l => ({ id: l.id, title: l.books.title, img: l.books.cover_url, sub: 'ยืมเมื่อ ' + date(l.borrowed_at) })),
     'คืน', 'return_book', 'คืนหนังสือแล้ว'),
   history: async () => page('ประวัติการยืมคืน', (await loans()).map(l =>
-    row(l.books.title, `ยืม ${date(l.borrowed_at)} | คืน ${date(l.returned_at)}`, '', !l.returned_at)))
+    row(l.books.title, `ยืม ${date(l.borrowed_at)} | คืน ${date(l.returned_at)}`, '', !l.returned_at, l.books.cover_url)))
 };
 
 const staff = {
   home,
   members: async () => page('ข้อมูลสมาชิก',
-    (await run(db.from('profiles').select('*').eq('role', 'member').order('full_name'))).map(p => row(p.full_name, p.email))),
-  add: () => form('เพิ่มหนังสือ',
-    field('ชื่อหนังสือ', 'title', 'text', 'maxlength="200"') + field('ผู้แต่ง', 'author', 'text', 'maxlength="100"'),
-    'บันทึกหนังสือ', async v => { await run(db.from('books').insert(v)); toast('บันทึกหนังสือแล้ว'); route(); }),
+    (await run(db.from('profiles').select('*').eq('role', 'member').order('full_name'))).map(p => row(p.full_name, p.email, '', false, p.avatar_url))),
+  profile,
+  add: async () => {
+    const list = await books();
+    form('เพิ่มหนังสือ',
+      field('ชื่อหนังสือ', 'title', 'text', 'maxlength="200"') + field('ผู้แต่ง', 'author', 'text', 'maxlength="100"') + fileField('รูปปก'),
+      'บันทึกหนังสือ', async v => {
+        const cover_url = await upload('covers', v.image);
+        await run(db.from('books').insert({ title: v.title, author: v.author, cover_url }));
+        toast('บันทึกหนังสือแล้ว'); route();
+      });
+    view.insertAdjacentHTML('beforeend', '<h2>เปลี่ยนรูปปก</h2>' + list.map(b => row(b.title, b.author,
+      `<label class="pick">เลือกรูป<input type="file" data-id="${b.id}" accept="image/jpeg,image/png,image/webp"></label>`, false, b.cover_url)).join(''));
+    view.querySelectorAll('input[data-id]').forEach(i => i.onchange = async () => {
+      const url = await upload('covers', i.files[0]);
+      if (!url) return;
+      await run(db.rpc('set_cover', { p_book: Number(i.dataset.id), p_url: url }));
+      toast('เปลี่ยนรูปปกแล้ว'); route();
+    });
+  },
   borrowed: async () => page('หนังสือที่ถูกยืม', (await loans()).filter(l => !l.returned_at)
     .map(l => row(l.books.title, `${l.profiles.full_name} | ${date(l.borrowed_at)}`, '', true)))
 };
 
 const menus = {
-  member: { home:'หน้าหลัก', books:'หนังสือ', borrow:'ยืม', return:'คืน', history:'ประวัติ' },
-  admin: { home:'หน้าหลัก', members:'สมาชิก', add:'เพิ่มหนังสือ', borrowed:'ถูกยืม' }
+  member: { home:'หน้าหลัก', books:'หนังสือ', borrow:'ยืม', return:'คืน', history:'ประวัติ', profile:'โปรไฟล์' },
+  admin: { home:'หน้าหลัก', members:'สมาชิก', add:'เพิ่มหนังสือ', borrowed:'ถูกยืม', profile:'โปรไฟล์' }
 };
 
 async function route() {
