@@ -28,6 +28,23 @@ const shelf = list => `<div class="shelf">${list.map(b => `<article data-book="$
   <small class="tag ${b.status === 'available' ? '' : 'busy'}">${state(b)}</small></article>`).join('')}</div>`;
 const fileField = label => `<label>${label} (JPG, PNG, WEBP ไม่เกิน 2 MB)<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>`;
 
+const linkField = '<label>หรือวางลิงก์รูป<input name="link" type="url" maxlength="1000" placeholder="https://..."></label>';
+
+function checkLink(text) {
+  const url = (text || '').trim();
+  if (!url) return Promise.resolve(null);
+  if (!url.startsWith('https://') || url.length > 1000) {
+    toast('ลิงก์ต้องขึ้นต้นด้วย https:// และยาวไม่เกิน 1000 ตัวอักษร');
+    return Promise.reject(new Error('invalid link'));
+  }
+  return new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => ok(url);
+    img.onerror = () => { toast('ลิงก์นี้เปิดเป็นรูปไม่ได้ ให้คัดลอกที่อยู่รูปภาพ'); fail(new Error('not an image')); };
+    img.src = url;
+  });
+}
+
 async function upload(folder, file) {
   if (!file || !file.size) return null;
   if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 2097152) {
@@ -50,7 +67,7 @@ function form(title, fields, button, onSubmit, after = '') {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(f));
     for (const k in v) if (typeof v[k] === 'string') v[k] = v[k].trim();
-    if (Object.values(v).some(x => !x)) return toast('กรุณากรอกข้อมูลให้ครบ');
+    if ([...f.querySelectorAll('[required]')].some(i => !i.value.trim())) return toast('กรุณากรอกข้อมูลให้ครบ');
     const btn = f.querySelector('button');
     btn.disabled = true;
     try { await onSubmit(v); } finally { btn.disabled = false; }
@@ -102,8 +119,8 @@ function profile() {
   form('โปรไฟล์ของฉัน',
     pic(me.avatar_url, me.full_name, 'avatar big') +
     field('ชื่อ-นามสกุล', 'full_name', 'text', `maxlength="100" value="${esc(me.full_name)}"`) +
-    fileField('เปลี่ยนรูปโปรไฟล์'), 'บันทึกโปรไฟล์', async v => {
-      const url = await upload('avatars/' + me.id, v.image);
+    fileField('เปลี่ยนรูปโปรไฟล์') + linkField, 'บันทึกโปรไฟล์', async v => {
+      const url = await checkLink(v.link) || await upload('avatars/' + me.id, v.image);
       await run(db.rpc('update_profile', { p_name: v.full_name, p_avatar: url }));
       me = await run(db.from('profiles').select('*').eq('id', me.id).single());
       toast('บันทึกโปรไฟล์แล้ว');
@@ -144,14 +161,20 @@ const staff = {
   add: async () => {
     const list = await books();
     form('เพิ่มหนังสือ',
-      field('ชื่อหนังสือ', 'title', 'text', 'maxlength="200"') + field('ผู้แต่ง', 'author', 'text', 'maxlength="100"') + fileField('รูปปก'),
+      field('ชื่อหนังสือ', 'title', 'text', 'maxlength="200"') + field('ผู้แต่ง', 'author', 'text', 'maxlength="100"') + fileField('รูปปก') + linkField,
       'บันทึกหนังสือ', async v => {
-        const cover_url = await upload('covers', v.image);
+        const cover_url = await checkLink(v.link) || await upload('covers', v.image);
         await run(db.from('books').insert({ title: v.title, author: v.author, cover_url }));
         toast('บันทึกหนังสือแล้ว'); route();
       });
     view.insertAdjacentHTML('beforeend', '<h2>เปลี่ยนรูปปก</h2>' + list.map(b => row(b.title, b.author,
-      `<label class="pick">เลือกรูป<input type="file" data-id="${b.id}" accept="image/jpeg,image/png,image/webp"></label>`, false, b.cover_url)).join(''));
+      `<label class="pick">เลือกรูป<input type="file" data-id="${b.id}" accept="image/jpeg,image/png,image/webp"></label><button data-link="${b.id}">ใส่ลิงก์</button>`, false, b.cover_url)).join(''));
+    view.querySelectorAll('button[data-link]').forEach(btn => btn.onclick = async () => {
+      const url = await checkLink(prompt('วางลิงก์รูปปก'));
+      if (!url) return;
+      await run(db.rpc('set_cover', { p_book: Number(btn.dataset.link), p_url: url }));
+      toast('เปลี่ยนรูปปกแล้ว'); route();
+    });
     view.querySelectorAll('input[data-id]').forEach(i => i.onchange = async () => {
       const url = await upload('covers', i.files[0]);
       if (!url) return;

@@ -13,12 +13,12 @@ erDiagram
     varchar100 full_name
     varchar120 email
     varchar10 role
-    varchar300 avatar_url }
+    varchar1000 avatar_url }
   books { bigint id PK
     varchar200 title
     varchar100 author
     varchar10 status
-    varchar300 cover_url }
+    varchar1000 cover_url }
   loans { bigint id PK
     uuid user_id FK
     bigint book_id FK
@@ -31,7 +31,7 @@ profiles.id อ้างอิง auth.users.id (FK) ของ Supabase
 1. สร้างโปรเจกต์ที่ supabase.com แล้วรัน `sql/schema.sql` ใน SQL Editor
 2. Authentication: ปิด Confirm email (ใช้เพื่อการทดสอบ)
 3. Authentication > Users > Add user (เลือก Auto Confirm) สร้าง admin@example.com, member1@example.com, member2@example.com และตั้งรหัสผ่านเอง
-4. รัน `sql/upgrade.sql` แล้วรัน `sql/seed.sql` หนึ่งครั้ง
+4. รัน `sql/upgrade.sql` `sql/image-link.sql` แล้วรัน `sql/seed.sql` หนึ่งครั้ง
 5. ใส่ Project URL และ publishable key ใน `js/config.js`
 6. ทดสอบในเครื่อง: `python -m http.server 8000` แล้วเปิด http://localhost:8000
 
