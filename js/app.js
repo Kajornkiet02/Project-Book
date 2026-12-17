@@ -21,9 +21,9 @@ async function run(query) {
 const pic = (url, name, cls) => url
   ? `<img class="${cls}" src="${esc(url)}" alt="">`
   : `<span class="${cls}" aria-hidden="true">${esc([...name][0] || '?')}</span>`;
-const row = (title, sub, extra = '', busy = false, img) =>
-  `<div class="row ${busy ? 'busy' : ''}">${img === undefined ? '' : pic(img, title, 'thumb')}<div class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
-const shelf = list => `<div class="shelf">${list.map(b => `<article data-book="${b.id}" tabindex="0" role="button">${pic(b.cover_url, b.title, 'cover')}
+const row = (title, sub, extra = '', busy, img, cat) =>
+  `<div class="row ${busy === undefined ? '' : busy ? 'busy' : 'free'}" ${cat ? `data-cat="${esc(cat)}"` : ''}>${img === undefined ? '' : pic(img, title, 'thumb')}<div class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
+const shelf = list => `<div class="shelf">${list.map(b => `<article data-book="${b.id}" tabindex="0" role="button" data-cat="${esc(b.category)}">${pic(b.cover_url, b.title, 'cover')}
   <b>${esc(b.title)}</b><small>${esc(b.author)}</small>
   <small class="tag ${b.status === 'available' ? '' : 'busy'}">${state(b)}</small></article>`).join('')}</div>`;
 const fileField = label => `<label>${label} (JPG, PNG, WEBP ไม่เกิน 2 MB)<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>`;
@@ -129,7 +129,7 @@ function profile() {
 }
 
 function action(title, items, label, rpc, done) {
-  page(title, items.map(i => row(i.title, i.sub, `<button data-id="${i.id}" ${i.off ? 'disabled' : ''}>${label}</button>`, i.off, i.img)));
+  page(title, items.map(i => row(i.title, i.sub, `<button data-id="${i.id}" ${i.off ? 'disabled class="no"' : 'class="go"'}>${i.off ? 'ถูกยืมแล้ว' : label}</button>`, i.busy ?? i.off, i.img, i.cat)));
   view.querySelectorAll('button[data-id]').forEach(btn => btn.onclick = async () => {
     btn.disabled = true;
     try {
@@ -144,31 +144,44 @@ const member = {
   books: async () => page('หนังสือทั้งหมด', [shelf(await books())]),
   profile,
   borrow: async () => action('ยืมหนังสือ',
-    (await books()).map(b => ({ id: b.id, title: b.title, img: b.cover_url, sub: state(b), off: b.status !== 'available' })),
+    (await books()).map(b => ({ id: b.id, title: b.title, img: b.cover_url, cat: b.category, sub: `${b.category} | ${state(b)}`, off: b.status !== 'available' })),
     'ยืม', 'borrow_book', 'ยืมหนังสือแล้ว'),
   return: async () => action('คืนหนังสือ',
-    (await loans()).filter(l => !l.returned_at).map(l => ({ id: l.id, title: l.books.title, img: l.books.cover_url, sub: 'ยืมเมื่อ ' + date(l.borrowed_at) })),
+    (await loans()).filter(l => !l.returned_at).map(l => ({ id: l.id, title: l.books.title, busy: true, img: l.books.cover_url, sub: 'ยืมเมื่อ ' + date(l.borrowed_at) })),
     'คืน', 'return_book', 'คืนหนังสือแล้ว'),
-  history: async () => page('ประวัติการยืมคืน', (await loans()).map(l =>
-    row(l.books.title, `ยืม ${date(l.borrowed_at)} | คืน ${date(l.returned_at)}`, '', !l.returned_at, l.books.cover_url)))
+  history: async () => {
+    const list = await loans();
+    const card = l => {
+      const open = !l.returned_at;
+      const days = Math.max(1, Math.ceil((new Date(l.returned_at || Date.now()) - new Date(l.borrowed_at)) / 86400000));
+      return `<article class="loan ${open ? 'busy' : 'free'}">${pic(l.books.cover_url, l.books.title, 'thumb')}
+        <div class="grow"><b>${esc(l.books.title)}</b>
+        <dl><dt>วันที่ยืม</dt><dd>${date(l.borrowed_at)}</dd><dt>วันที่คืน</dt><dd>${date(l.returned_at)}</dd><dt>ระยะเวลา</dt><dd>${days} วัน</dd></dl></div>
+        <span class="badge">${open ? 'กำลังยืม' : 'คืนแล้ว'}</span></article>`;
+    };
+    const group = (title, items, empty) => `<h2>${title} (${items.length})</h2>${items.map(card).join('') || `<p>${empty}</p>`}`;
+    view.innerHTML = '<h1>ประวัติการยืมคืน</h1>' +
+      group('ยังไม่ได้คืน', list.filter(l => !l.returned_at), 'ไม่มีหนังสือค้างคืน') +
+      group('คืนแล้ว', list.filter(l => l.returned_at), 'ยังไม่มีรายการที่คืน');
+  }
 };
 
 const staff = {
   home,
   members: async () => page('ข้อมูลสมาชิก',
-    (await run(db.from('profiles').select('*').eq('role', 'member').order('full_name'))).map(p => row(p.full_name, p.email, '', false, p.avatar_url))),
+    (await run(db.from('profiles').select('*').eq('role', 'member').order('full_name'))).map(p => row(p.full_name, p.email, '', undefined, p.avatar_url))),
   profile,
   add: async () => {
     const list = await books();
     form('เพิ่มหนังสือ',
-      field('ชื่อหนังสือ', 'title', 'text', 'maxlength="200"') + field('ผู้แต่ง', 'author', 'text', 'maxlength="100"') + fileField('รูปปก') + linkField,
+      field('ชื่อหนังสือ', 'title', 'text', 'maxlength="200"') + field('ผู้แต่ง', 'author', 'text', 'maxlength="100"') + '<label>ประเภท<select name="category">' + ['นิยาย','การ์ตูน','ความรู้','เทคโนโลยี','อื่นๆ'].map(c => `<option>${c}</option>`).join('') + '</select></label>' + fileField('รูปปก') + linkField,
       'บันทึกหนังสือ', async v => {
         const cover_url = await checkLink(v.link) || await upload('covers', v.image);
-        await run(db.from('books').insert({ title: v.title, author: v.author, cover_url }));
+        await run(db.from('books').insert({ title: v.title, author: v.author, category: v.category, cover_url }));
         toast('บันทึกหนังสือแล้ว'); route();
       });
     view.insertAdjacentHTML('beforeend', '<h2>เปลี่ยนรูปปก</h2>' + list.map(b => row(b.title, b.author,
-      `<label class="pick">เลือกรูป<input type="file" data-id="${b.id}" accept="image/jpeg,image/png,image/webp"></label><button data-link="${b.id}">ใส่ลิงก์</button>`, false, b.cover_url)).join(''));
+      `<label class="pick">เลือกรูป<input type="file" data-id="${b.id}" accept="image/jpeg,image/png,image/webp"></label><button data-link="${b.id}">ใส่ลิงก์</button>`, b.status !== 'available', b.cover_url)).join(''));
     view.querySelectorAll('button[data-link]').forEach(btn => btn.onclick = async () => {
       const url = await checkLink(prompt('วางลิงก์รูปปก'));
       if (!url) return;
@@ -202,6 +215,7 @@ async function route() {
   if (me) chip.innerHTML = pic(me.avatar_url, me.full_name, 'mini') + `<span>${esc(me.full_name)}</span>`;
   if (box.open) box.close();
   await pages[current]();
+  addFilter();
 }
 
 const chip = document.createElement('a');
@@ -214,7 +228,7 @@ async function detail(id) {
   const b = await run(db.from('books').select('*').eq('id', id).single());
   const canBorrow = me.role === 'member' && b.status === 'available';
   box.innerHTML = `${pic(b.cover_url, b.title, 'cover')}<h2>${esc(b.title)}</h2>
-    <p>ผู้แต่ง: ${esc(b.author)}<br>รหัสหนังสือ: ${b.id}<br>สถานะ: ${state(b)}</p>
+    <p>ผู้แต่ง: ${esc(b.author)}<br>รหัสหนังสือ: ${b.id}<br>ประเภท: ${esc(b.category)}<br><span class="badge ${b.status === 'available' ? 'free' : 'busy'}">${state(b)}</span></p>
     <div class="actions">${canBorrow ? '<button id="take">ยืมเล่มนี้</button>' : ''}<button id="shut">ปิด</button></div>`;
   box.querySelector('#shut').onclick = () => box.close();
   const take = box.querySelector('#take');
@@ -227,6 +241,25 @@ async function detail(id) {
 }
 view.onclick = e => { const a = e.target.closest('[data-book]'); if (a) detail(Number(a.dataset.book)); };
 view.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const a = e.target.closest('[data-book]'); if (a) { e.preventDefault(); detail(Number(a.dataset.book)); } } };
+
+function addFilter() {
+  const items = [...view.querySelectorAll('[data-cat]')];
+  if (!items.length) return;
+  const bar = document.createElement('div');
+  bar.className = 'filter';
+  ['ทั้งหมด', ...new Set(items.map(i => i.dataset.cat))].forEach((name, n) => {
+    const btn = document.createElement('button');
+    btn.textContent = name;
+    if (!n) btn.className = 'on';
+    btn.onclick = () => {
+      items.forEach(i => i.hidden = n > 0 && i.dataset.cat !== name);
+      bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+    };
+    bar.append(btn);
+  });
+  const first = items[0].closest('.shelf') || items[0];
+  first.before(bar);
+}
 
 logout.onclick = async () => { await db.auth.signOut(); me = null; location.hash = 'login'; route(); };
 

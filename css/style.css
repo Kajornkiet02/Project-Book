@@ -86,3 +86,23 @@ dialog .cover{width:180px;margin:auto}
 @keyframes blink{50%{opacity:.25;transform:scale(1.4) rotate(40deg)}}
 @keyframes pop{from{opacity:0;translate:0 16px}}
 @keyframes bob{50%{translate:0 -6px}}
+
+/* สถานะ: เขียว = ว่าง, แดง = ถูกยืม */
+:root{--busy:#c62828;--free:#1e8e3e}
+.row.free{border-left-color:var(--free)}
+.row.busy{border-left-color:var(--busy)}
+.shelf .tag{background:#dff3e3;color:var(--free)}
+.shelf .tag.busy{background:#fde0e0;color:var(--busy)}
+button.go{background:var(--free);border-color:#0f5c25}
+button.no{background:var(--busy);border-color:#7f1414;opacity:1}
+.badge{display:inline-block;padding:2px 14px;border-radius:99px;color:#fff;font-weight:700;white-space:nowrap;background:var(--free)}
+.badge.busy,.busy .badge{background:var(--busy)}
+.loan{display:flex;align-items:flex-start;gap:14px;margin-bottom:10px;padding:12px;background:#fff;border:2px solid var(--free);border-left-width:10px;border-radius:8px}
+.loan.busy{border-color:var(--busy);background:#fff6f6}
+.loan dl{display:grid;grid-template-columns:auto 1fr;gap:0 12px;margin:6px 0 0}
+.loan dt{opacity:.65}
+.loan dd{margin:0}
+@media (max-width:500px){.loan{flex-wrap:wrap}}
+.filter{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.filter button.on{background:var(--gold);color:var(--ink);text-shadow:none}
+select{font:inherit;padding:9px;background:#fff;border:2px inset #b8cbe0}
