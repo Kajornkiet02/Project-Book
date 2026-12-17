@@ -43,3 +43,34 @@ header{border-bottom:5px solid #e0a32e}
 input{width:100%;min-width:0}
 .pick{cursor:pointer;color:var(--main);max-width:45%}
 h2{font-size:1.15rem;margin-top:28px}
+
+/* ธีมยุค 2000s */
+:root{--ink:#10233f;--bg:#bcd6f5;--main:#1f5fc4;--busy:#c4501b;--line:#7f9db9}
+body{font-family:Tahoma,'Leelawadee UI',sans-serif;background:repeating-linear-gradient(45deg,#c3dbf7 0 6px,#b4d0f2 6px 12px)}
+header{background:linear-gradient(#5a9bf5,#1e5fd0 45%,#0d47b5 55%,#2a70e0);border-bottom:4px solid #f59b23}
+.brand{text-shadow:2px 2px #05245e;font-size:1.3rem}
+nav{background:linear-gradient(#fff,#d8d5c4);border-bottom:2px solid #8a8874}
+nav a{border-radius:4px;border:1px solid transparent}
+nav a:hover{background:#fff4c2;border-color:#e59700}
+nav a.on{background:linear-gradient(#7db8ff,#1f5fc4)}
+main{background:#ece9d8;border:3px solid #1f5fc4;border-radius:10px 10px 4px 4px;margin-block:18px 60px;padding:0 16px 24px;box-shadow:5px 5px 0 #10233f40}
+h1{background:linear-gradient(90deg,#0a3aa0,#5a9bf5);color:#fff;margin:0 -16px 18px;padding:8px 16px;font-size:1.2rem;border-radius:5px 5px 0 0}
+.hello{margin:0 -16px;padding:12px 16px}
+.hello h1{flex:1;margin:0;border-radius:4px}
+button{border:1px solid #0b3d91;border-radius:5px;background:linear-gradient(#9ccbff,#3c82e6 48%,#1f5fc4 52%,#4a92f0);text-shadow:1px 1px #0b2f6e;box-shadow:inset 0 1px #fff8,2px 2px 0 #0003;transition:.15s}
+button:hover:enabled{filter:brightness(1.15);box-shadow:0 0 0 3px #ffc23d;transform:translateY(-2px)}
+button:active:enabled{transform:translateY(1px);box-shadow:inset 0 2px 5px #0007}
+input{border:2px inset #b8cbe0;border-radius:2px;background:#fff}
+input:hover{background:#fffbe0}
+.row,.stats span,.shelf article{background:#fff;border:2px outset #cfe0f5;border-radius:6px;transition:.18s}
+.row{border-left:8px solid var(--main)}
+.row.busy{border-left-color:var(--busy)}
+.shelf article{padding:8px}
+.row:hover{background:#fff4c2;transform:translateX(6px)}
+.stats span:hover{background:#fff4c2;transform:scale(1.05)}
+.shelf article:hover{transform:translateY(-6px) rotate(-1.5deg);box-shadow:8px 10px 0 #10233f33;border-color:#f59b23}
+.cover,.thumb{background-image:linear-gradient(135deg,#fff5,transparent 50%)}
+.avatar{border:3px ridge #cfe0f5}
+a:hover{color:#d9480f;text-decoration:underline wavy}
+.brand:hover{color:#ffe27a}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
