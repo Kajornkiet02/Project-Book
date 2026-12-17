@@ -103,3 +103,10 @@ dialog .cover{width:160px;margin:auto}
 @keyframes blink{50%{opacity:.2;transform:scale(1.4) rotate(40deg)}}
 @keyframes pop{from{opacity:0;translate:0 18px;scale:.92}}
 @keyframes bob{50%{translate:0 -6px}}
+
+/* เต็มหน้าจอ และรูปปกแสดงครบทั้งภาพ */
+main{max-width:none;margin-inline:16px}
+.shelf{grid-template-columns:repeat(auto-fill,minmax(min(200px,42vw),1fr))}
+img.cover{object-fit:contain;background:#fff;box-shadow:0 0 0 1px #7f9db9}
+img.thumb{object-fit:contain;background:#fff}
+form,.links{max-width:560px;margin-inline:auto}
