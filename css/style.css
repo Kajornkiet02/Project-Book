@@ -145,3 +145,13 @@ footer{grid-area:foot;display:flex;flex-wrap:wrap;justify-content:center;gap:12p
   .ad em{display:none}
   .ad em.burst{display:grid;scale:.7;right:0}
 }
+
+/* จัดการหนังสือ */
+.acts{display:flex;gap:8px;flex:none}
+button.no[data-del]{opacity:1}
+button:disabled[data-edit],button:disabled[data-del]{opacity:.4;filter:grayscale(.6)}
+dialog form{text-align:left;margin-bottom:12px}
+dialog label{text-align:left}
+dialog h2{margin-top:6px}
+select{width:100%}
+@media (max-width:500px){.row:has(.acts){flex-wrap:wrap}}

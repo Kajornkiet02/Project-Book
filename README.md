@@ -19,7 +19,8 @@ erDiagram
     varchar100 author
     varchar10 status
     varchar1000 cover_url
-    varchar30 category }
+    varchar30 category
+    timestamptz deleted_at }
   loans { bigint id PK
     uuid user_id FK
     bigint book_id FK
@@ -34,7 +35,7 @@ profiles.id อ้างอิง auth.users.id (FK) ของ Supabase
 2. Authentication: ปิด Confirm email (ใช้เพื่อการทดสอบ)
 3. Authentication > Users > Add user (เลือก Auto Confirm) สร้าง admin@example.com, member1@example.com, member2@example.com และตั้งรหัสผ่านเอง
 4. รัน `sql/upgrade.sql` `sql/image-link.sql` แล้วรัน `sql/seed.sql` และ `sql/books30.sql` หนึ่งครั้ง
-5. รัน `sql/due-date.sql` และ `sql/covers.sql`
+5. รัน `sql/manage.sql` และ `sql/due-date.sql` และ `sql/covers.sql`
 6. ใส่ Project URL และ publishable key ใน `js/config.js`
 6. ทดสอบในเครื่อง: `python -m http.server 8000` แล้วเปิด http://localhost:8000
 
@@ -54,6 +55,9 @@ profiles.id อ้างอิง auth.users.id (FK) ของ Supabase
 | คืนหนังสือ | สถานะเป็นว่าง มีวันคืนในประวัติ | |
 | สมาชิกเข้าหน้าผู้ดูแล | ถูกปฏิเสธ | |
 | ผู้ดูแลเพิ่มหนังสือ | แสดงในรายการ | |
+| แก้ไขชื่อหนังสือที่ว่าง | ชื่อใหม่แสดงทันที | |
+| แก้ไขหรือลบหนังสือที่ถูกยืม | ปุ่มกดไม่ได้ และฐานข้อมูลปฏิเสธ | |
+| ลบหนังสือที่ว่าง | หายจากรายการ ประวัติเดิมยังอยู่ | |
 | ค้นหาด้วยคำบางส่วน เช่น ฐาน | แสดงเฉพาะเล่มที่ตรง | |
 | ยืมหนังสือ | กำหนดคืนเป็นอีก 7 วัน | |
 | มีรายการเกินกำหนด | หน้าหลักแสดงแถบแจ้งเตือนสีแดง | |

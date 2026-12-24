@@ -103,7 +103,7 @@ const guest = {
     }, '<a href="#login">มีบัญชีแล้ว</a>')
 };
 
-const books = () => run(db.from('books').select('*').order('title'));
+const books = () => run(db.from('books').select('*').is('deleted_at', null).order('title'));
 const loans = () => run(db.from('loans').select('*, books(title, cover_url), profiles(full_name)').order('borrowed_at', { ascending: false }));
 const day = d => d ? new Date(d).toLocaleDateString('th-TH', { dateStyle: 'medium' }) : '-';
 const overdue = l => !l.returned_at && new Date(l.due_at) < new Date();
@@ -203,6 +203,17 @@ const staff = {
       toast('เปลี่ยนรูปปกแล้ว'); route();
     });
   },
+  manage: async () => {
+    const list = await books();
+    page('จัดการหนังสือ', list.map(b => {
+      const lock = b.status !== 'available' ? 'disabled title="ถูกยืมอยู่ แก้ไขหรือลบไม่ได้"' : '';
+      return row(b.title, `${b.author} | ${b.category} | ${state(b)}`,
+        `<span class="acts"><button data-edit="${b.id}" ${lock}>แก้ไข</button><button class="no" data-del="${b.id}" ${lock}>ลบ</button></span>`,
+        b.status !== 'available', b.cover_url, b.category);
+    }));
+    view.querySelectorAll('[data-edit]').forEach(x => x.onclick = () => editBook(list.find(b => b.id == x.dataset.edit)));
+    view.querySelectorAll('[data-del]').forEach(x => x.onclick = () => removeBook(list.find(b => b.id == x.dataset.del)));
+  },
   borrowed: async () => page('หนังสือที่ถูกยืม', (await loans()).filter(l => !l.returned_at)
     .sort((x, y) => new Date(x.due_at) - new Date(y.due_at))
     .map(l => row(l.books.title, `${l.profiles.full_name} | ${dueText(l)}`, '', true, l.books.cover_url)))
@@ -210,7 +221,7 @@ const staff = {
 
 const menus = {
   member: { home:'หน้าหลัก', books:'หนังสือ', borrow:'ยืม', return:'คืน', history:'ประวัติ' },
-  admin: { home:'หน้าหลัก', members:'สมาชิก', add:'เพิ่มหนังสือ', borrowed:'ถูกยืม' }
+  admin: { home:'หน้าหลัก', members:'สมาชิก', add:'เพิ่มหนังสือ', manage:'จัดการหนังสือ', borrowed:'ถูกยืม' }
 };
 
 async function route() {
@@ -250,6 +261,37 @@ async function detail(id) {
 }
 view.onclick = e => { const a = e.target.closest('[data-book]'); if (a) detail(Number(a.dataset.book)); };
 view.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const a = e.target.closest('[data-book]'); if (a) { e.preventDefault(); detail(Number(a.dataset.book)); } } };
+
+const CATS = ['นิยาย', 'การ์ตูน', 'ความรู้', 'เทคโนโลยี', 'อื่นๆ'];
+
+async function changeBook(rpc, args, done) {
+  try { await run(db.rpc(rpc, args)); toast(done); } catch (e) { /* แสดงข้อความแล้วใน run() */ }
+  route();
+}
+
+function editBook(b) {
+  box.innerHTML = `<h2>แก้ไขหนังสือ</h2><form>
+    ${field('ชื่อหนังสือ', 'title', 'text', `maxlength="200" value="${esc(b.title)}"`)}
+    ${field('ผู้แต่ง', 'author', 'text', `maxlength="100" value="${esc(b.author)}"`)}
+    <label>ประเภท<select name="category">${CATS.map(c => `<option ${c === b.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    <div class="actions"><button>บันทึก</button><button type="button" id="shut">ยกเลิก</button></div></form>`;
+  box.querySelector('#shut').onclick = () => box.close();
+  box.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(e.target));
+    if (!v.title.trim() || !v.author.trim()) return toast('กรุณากรอกข้อมูลให้ครบ');
+    changeBook('update_book', { p_book: b.id, p_title: v.title, p_author: v.author, p_category: v.category }, 'แก้ไขหนังสือแล้ว');
+  };
+  box.showModal();
+}
+
+function removeBook(b) {
+  box.innerHTML = `<h2>ลบหนังสือ</h2><p>ต้องการลบ <b>${esc(b.title)}</b> หรือไม่<br><small>ประวัติการยืมเดิมจะยังอยู่</small></p>
+    <div class="actions"><button class="no" id="yes">ลบ</button><button id="shut">ยกเลิก</button></div>`;
+  box.querySelector('#shut').onclick = () => box.close();
+  box.querySelector('#yes').onclick = () => changeBook('delete_book', { p_book: b.id }, 'ลบหนังสือแล้ว');
+  box.showModal();
+}
 
 function addFilter() {
   const items = [...view.querySelectorAll('[data-cat]')];
