@@ -22,7 +22,7 @@ const pic = (url, name, cls) => url
   ? `<img class="${cls}" src="${esc(url)}" alt="">`
   : `<span class="${cls}" aria-hidden="true">${esc([...name][0] || '?')}</span>`;
 const row = (title, sub, extra = '', busy, img, cat) =>
-  `<div class="row ${busy === undefined ? '' : busy ? 'busy' : 'free'}" ${cat ? `data-cat="${esc(cat)}"` : ''}>${img === undefined ? '' : pic(img, title, 'thumb')}<div class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
+  `<div class="row ${busy === undefined ? '' : busy ? 'busy' : 'free'} ${/^เกินกำหนด/.test(sub) ? 'late' : ''}" ${cat ? `data-cat="${esc(cat)}"` : ''}>${img === undefined ? '' : pic(img, title, 'thumb')}<div class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
 const shelf = list => `<div class="shelf">${list.map(b => `<article data-book="${b.id}" tabindex="0" role="button" data-cat="${esc(b.category)}">${pic(b.cover_url, b.title, 'cover')}
   <b>${esc(b.title)}</b><small>${esc(b.author)}</small>
   <small class="tag ${b.status === 'available' ? '' : 'busy'}">${state(b)}</small></article>`).join('')}</div>`;
@@ -105,13 +105,21 @@ const guest = {
 
 const books = () => run(db.from('books').select('*').order('title'));
 const loans = () => run(db.from('loans').select('*, books(title, cover_url), profiles(full_name)').order('borrowed_at', { ascending: false }));
+const day = d => d ? new Date(d).toLocaleDateString('th-TH', { dateStyle: 'medium' }) : '-';
+const overdue = l => !l.returned_at && new Date(l.due_at) < new Date();
+const dueText = l => overdue(l)
+  ? `เกินกำหนด ${Math.ceil((Date.now() - new Date(l.due_at)) / 864e5)} วัน (กำหนดคืน ${day(l.due_at)})`
+  : `กำหนดคืน ${day(l.due_at)}`;
 const state = b => b.status === 'available' ? 'ว่าง ยืมได้' : 'ถูกยืมแล้ว';
 
 async function home() {
-  const list = await books();
+  const [list, ls] = await Promise.all([books(), loans()]);
+  const late = ls.filter(overdue).length;
+  const admin = me.role === 'admin';
+  const banner = late ? `<a class="alert" href="#${admin ? 'borrowed' : 'return'}">${admin ? `มีหนังสือเกินกำหนดคืน ${late} รายการ` : `คุณมีหนังสือเกินกำหนดคืน ${late} เล่ม กรุณาคืนโดยเร็ว`}</a>` : '';
   const free = list.filter(b => b.status === 'available').length;
   view.innerHTML = `<section class="hello">${pic(me.avatar_url, me.full_name, 'avatar')}<h1>สวัสดี ${esc(me.full_name)}</h1></section>
-    <div class="stats"><span><b>${list.length}</b>ทั้งหมด</span><span><b>${free}</b>ว่าง</span><span><b>${list.length - free}</b>ถูกยืม</span></div>
+    ${banner}<div class="stats"><span><b>${list.length}</b>ทั้งหมด</span><span><b>${free}</b>ว่าง</span><span><b>${list.length - free}</b>ถูกยืม</span></div>
     ${shelf(list)}`;
 }
 
@@ -147,7 +155,7 @@ const member = {
     (await books()).map(b => ({ id: b.id, title: b.title, img: b.cover_url, cat: b.category, sub: `${b.category} | ${state(b)}`, off: b.status !== 'available' })),
     'ยืม', 'borrow_book', 'ยืมหนังสือแล้ว'),
   return: async () => action('คืนหนังสือ',
-    (await loans()).filter(l => !l.returned_at).map(l => ({ id: l.id, title: l.books.title, busy: true, img: l.books.cover_url, sub: 'ยืมเมื่อ ' + date(l.borrowed_at) })),
+    (await loans()).filter(l => !l.returned_at).map(l => ({ id: l.id, title: l.books.title, busy: true, img: l.books.cover_url, sub: dueText(l) })),
     'คืน', 'return_book', 'คืนหนังสือแล้ว'),
   history: async () => {
     const list = await loans();
@@ -156,8 +164,8 @@ const member = {
       const days = Math.max(1, Math.ceil((new Date(l.returned_at || Date.now()) - new Date(l.borrowed_at)) / 86400000));
       return `<article class="loan ${open ? 'busy' : 'free'}">${pic(l.books.cover_url, l.books.title, 'thumb')}
         <div class="grow"><b>${esc(l.books.title)}</b>
-        <dl><dt>วันที่ยืม</dt><dd>${date(l.borrowed_at)}</dd><dt>วันที่คืน</dt><dd>${date(l.returned_at)}</dd><dt>ระยะเวลา</dt><dd>${days} วัน</dd></dl></div>
-        <span class="badge">${open ? 'กำลังยืม' : 'คืนแล้ว'}</span></article>`;
+        <dl><dt>วันที่ยืม</dt><dd>${date(l.borrowed_at)}</dd><dt>กำหนดคืน</dt><dd>${day(l.due_at)}</dd><dt>วันที่คืน</dt><dd>${date(l.returned_at)}</dd><dt>ระยะเวลา</dt><dd>${days} วัน</dd></dl></div>
+        <span class="badge">${open ? (overdue(l) ? 'เกินกำหนด' : 'กำลังยืม') : 'คืนแล้ว'}</span></article>`;
     };
     const group = (title, items, empty) => `<h2>${title} (${items.length})</h2>${items.map(card).join('') || `<p>${empty}</p>`}`;
     view.innerHTML = '<h1>ประวัติการยืมคืน</h1>' +
@@ -196,7 +204,8 @@ const staff = {
     });
   },
   borrowed: async () => page('หนังสือที่ถูกยืม', (await loans()).filter(l => !l.returned_at)
-    .map(l => row(l.books.title, `${l.profiles.full_name} | ${date(l.borrowed_at)}`, '', true)))
+    .sort((x, y) => new Date(x.due_at) - new Date(y.due_at))
+    .map(l => row(l.books.title, `${l.profiles.full_name} | ${dueText(l)}`, '', true, l.books.cover_url)))
 };
 
 const menus = {
@@ -245,20 +254,42 @@ view.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const a = e.ta
 function addFilter() {
   const items = [...view.querySelectorAll('[data-cat]')];
   if (!items.length) return;
+  let cat = 'ทั้งหมด';
   const bar = document.createElement('div');
   bar.className = 'filter';
-  ['ทั้งหมด', ...new Set(items.map(i => i.dataset.cat))].forEach((name, n) => {
+  const find = document.createElement('input');
+  find.type = 'search';
+  find.placeholder = 'ค้นหาชื่อหนังสือ ผู้แต่ง หรือประเภท';
+  find.setAttribute('aria-label', 'ค้นหาหนังสือ');
+  const none = document.createElement('p');
+  none.className = 'none';
+  none.textContent = 'ไม่พบหนังสือที่ค้นหา ลองใช้คำอื่น';
+  none.hidden = true;
+  const apply = () => {
+    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    items.forEach(i => {
+      const text = i.textContent.toLowerCase() + i.dataset.cat;
+      const ok = (cat === 'ทั้งหมด' || i.dataset.cat === cat) && words.every(w => text.includes(w));
+      i.hidden = !ok;
+      if (ok) shown++;
+    });
+    none.hidden = shown > 0;
+  };
+  find.oninput = apply;
+  bar.append(find);
+  ['ทั้งหมด', ...new Set(items.map(i => i.dataset.cat))].forEach(name => {
     const btn = document.createElement('button');
     btn.textContent = name;
-    if (!n) btn.className = 'on';
+    btn.className = name === cat ? 'on' : '';
     btn.onclick = () => {
-      items.forEach(i => i.hidden = n > 0 && i.dataset.cat !== name);
+      cat = name;
       bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+      apply();
     };
     bar.append(btn);
   });
-  const first = items[0].closest('.shelf') || items[0];
-  first.before(bar);
+  (items[0].closest('.shelf') || items[0]).before(bar, none);
 }
 
 logout.onclick = async () => { await db.auth.signOut(); me = null; location.hash = 'login'; route(); };

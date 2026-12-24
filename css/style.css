@@ -106,3 +106,12 @@ button.no{background:var(--busy);border-color:#7f1414;opacity:1}
 .filter{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .filter button.on{background:var(--gold);color:var(--ink);text-shadow:none}
 select{font:inherit;padding:9px;background:#fff;border:2px inset #b8cbe0}
+
+/* ค้นหาและแจ้งเตือนเกินกำหนด */
+.filter input{flex:1 1 100%;font-size:1.05rem}
+.none{text-align:center;padding:20px;opacity:.75}
+.alert{display:block;margin-bottom:18px;padding:12px 16px;color:#fff;font-weight:700;text-decoration:none;background:var(--busy);border:2px outset #f08a8a;border-radius:8px;animation:blink2 1.6s infinite}
+.alert:hover{filter:brightness(1.15)}
+.row.late small{color:var(--busy);font-weight:700}
+.loan.busy .badge{animation:blink2 1.6s infinite}
+@keyframes blink2{50%{box-shadow:0 0 0 5px #c6282844}}

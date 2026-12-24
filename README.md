@@ -24,7 +24,8 @@ erDiagram
     uuid user_id FK
     bigint book_id FK
     timestamptz borrowed_at
-    timestamptz returned_at }
+    timestamptz returned_at
+    timestamptz due_at }
 ```
 profiles.id อ้างอิง auth.users.id (FK) ของ Supabase
 
@@ -33,7 +34,8 @@ profiles.id อ้างอิง auth.users.id (FK) ของ Supabase
 2. Authentication: ปิด Confirm email (ใช้เพื่อการทดสอบ)
 3. Authentication > Users > Add user (เลือก Auto Confirm) สร้าง admin@example.com, member1@example.com, member2@example.com และตั้งรหัสผ่านเอง
 4. รัน `sql/upgrade.sql` `sql/image-link.sql` แล้วรัน `sql/seed.sql` และ `sql/books30.sql` หนึ่งครั้ง
-5. ใส่ Project URL และ publishable key ใน `js/config.js`
+5. รัน `sql/due-date.sql` และ `sql/covers.sql`
+6. ใส่ Project URL และ publishable key ใน `js/config.js`
 6. ทดสอบในเครื่อง: `python -m http.server 8000` แล้วเปิด http://localhost:8000
 
 ## Deploy บน GitHub Pages
@@ -52,6 +54,9 @@ profiles.id อ้างอิง auth.users.id (FK) ของ Supabase
 | คืนหนังสือ | สถานะเป็นว่าง มีวันคืนในประวัติ | |
 | สมาชิกเข้าหน้าผู้ดูแล | ถูกปฏิเสธ | |
 | ผู้ดูแลเพิ่มหนังสือ | แสดงในรายการ | |
+| ค้นหาด้วยคำบางส่วน เช่น ฐาน | แสดงเฉพาะเล่มที่ตรง | |
+| ยืมหนังสือ | กำหนดคืนเป็นอีก 7 วัน | |
+| มีรายการเกินกำหนด | หน้าหลักแสดงแถบแจ้งเตือนสีแดง | |
 
 ## บันทึกข้อผิดพลาด
 | ข้อผิดพลาด | ประเภท | สาเหตุ | วิธีแก้ | ผลทดสอบซ้ำ |
