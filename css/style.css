@@ -155,3 +155,98 @@ dialog label{text-align:left}
 dialog h2{margin-top:6px}
 select{width:100%}
 @media (max-width:500px){.row:has(.acts){flex-wrap:wrap}}
+
+/* ===== รองรับทุกขนาดหน้าจอ ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,svg{max-width:100%}
+input,select,button{max-width:100%}
+.grow,.row b,.shelf article b{overflow-wrap:anywhere}
+
+/* โครงหลัก: คอลัมน์ข้างว่างช่วยจัดเนื้อหาให้อยู่กลางบนจอกว้าง ส่วนหัวและป้ายวิ่งเต็มความกว้าง */
+body{
+  grid-template-columns:minmax(0,1fr) 230px minmax(0,1500px) minmax(0,1fr);
+  grid-template-rows:auto auto 1fr auto;
+  grid-template-areas:"top top top top" "tick tick tick tick" ". side win ." ". foot foot .";
+}
+header{padding-inline:max(16px,env(safe-area-inset-left),env(safe-area-inset-right))}
+
+/* จอใหญ่ / จอไวด์สกรีน */
+@media (min-width:1500px){
+  .shelf{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  main{padding-inline:28px}
+  h1,.hello{margin-inline:-28px}
+}
+@media (min-width:1900px){html{font-size:18px}}
+@media (min-width:2500px){html{font-size:21px}}
+
+/* แท็บเล็ตและแลปท็อปจอเล็ก */
+@media (min-width:701px) and (max-width:1100px){
+  body{grid-template-columns:0 190px minmax(0,1fr) 0}
+  nav{margin-left:12px}
+  nav a{padding:9px 10px}
+  main{margin-right:12px}
+  .shelf{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .ad{width:min(440px,100%)}
+}
+
+/* โทรศัพท์ */
+@media (max-width:700px){
+  body{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto 1fr auto;
+    grid-template-areas:"top" "tick" "win" "foot";
+  }
+  header{padding-block:6px}
+  .brand{font-size:1.1rem}
+  header button{padding:6px 12px}
+  .ticker{font-size:.85rem}
+  nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;overflow-x:auto;justify-content:flex-start;box-shadow:0 -3px 0 #0002}
+  nav a{flex:1 0 auto;text-align:center;font-size:.85rem;white-space:nowrap}
+  main{margin:10px 8px 80px;padding-inline:12px}
+  h1,.hello{margin-inline:-12px}
+  h1{font-size:1.05rem}
+  .hello{padding:12px;gap:12px}
+  .hello h1{font-size:1.15rem}
+  .avatar{width:56px;height:56px}
+  .stats{gap:8px}
+  .stats b{font-size:1.4rem}
+  .shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}
+  .shelf article{padding:8px 6px 10px}
+  .cover{font-size:2.2rem}
+  .row{padding:8px 10px;gap:8px}
+  .row:has(.acts){flex-wrap:wrap}
+  .row:has(.acts) .acts{width:100%}
+  .row:has(.acts) .acts button{flex:1}
+  .loan{padding:10px;gap:10px}
+  .filter button{padding:8px 12px}
+  footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .ad{min-height:58px}
+  .ad b{font-size:1.05rem}
+  .ad span{font-size:.85rem;padding-right:70px}
+  #toast{bottom:calc(72px + env(safe-area-inset-bottom));left:10px;right:10px;max-width:none}
+}
+@media (max-width:380px){
+  .brand::after{display:none}
+  .stats{grid-template-columns:1fr 1fr 1fr;font-size:.85rem}
+  .stats span{padding:8px 4px}
+  .shelf{gap:12px 8px}
+  .thumb{width:36px;height:50px}
+  nav a{font-size:.78rem;padding:8px 5px}
+}
+
+/* โทรศัพท์แนวนอนและจอเตี้ย */
+@media (max-height:480px) and (orientation:landscape){
+  .ticker{display:none}
+  main{margin-bottom:70px}
+}
+
+/* จอสัมผัส: ปุ่มกดง่าย ไม่ซูมเองตอนพิมพ์ ไม่มีเอฟเฟกต์ hover ค้าง */
+@media (pointer:coarse){
+  button,nav a,.pick{min-height:44px}
+  input,select{font-size:16px;min-height:44px}
+}
+@media (hover:none){
+  .row:hover,.shelf article:hover,.stats span:hover,.ad:hover,button:hover:enabled,nav a:hover{transform:none;filter:none}
+  nav a:hover{padding-left:12px}
+}
+dialog{max-height:90vh;max-height:90dvh;overflow:auto}
