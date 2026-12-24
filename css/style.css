@@ -115,3 +115,33 @@ select{font:inherit;padding:9px;background:#fff;border:2px inset #b8cbe0}
 .row.late small{color:var(--busy);font-weight:700}
 .loan.busy .badge{animation:blink2 1.6s infinite}
 @keyframes blink2{50%{box-shadow:0 0 0 5px #c6282844}}
+
+/* Y2K: ป้ายวิ่ง โฆษณาจำลอง ของหมุน */
+body{grid-template:"top top" auto "tick tick" auto "side win" 1fr "foot foot" auto/220px minmax(0,1fr)}
+.ticker{grid-area:tick;display:flex;align-items:center;gap:10px;padding:4px 16px;background:#000;color:#39ff14;font-family:'Courier New',monospace;border-bottom:3px double #39ff14;overflow:hidden}
+.ticker div{flex:1;overflow:hidden;white-space:nowrap}
+.ticker span{display:inline-block;padding-left:100%;animation:run 28s linear infinite}
+.ticker:hover span{animation-play-state:paused}
+.cd{flex:none;width:26px;height:26px;border-radius:50%;background:conic-gradient(#ff5ccf,#ffe27a,#6ef3ff,#9d7bff,#ff5ccf);box-shadow:inset 0 0 0 9px #0000,inset 0 0 0 10px #fff9;animation:spin 3s linear infinite}
+.cd::after{content:'';display:block;width:8px;height:8px;margin:9px;border-radius:50%;background:#000}
+footer{grid-area:foot;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:6px 16px 30px;text-align:center}
+.ad{position:relative;display:grid;gap:2px;width:min(468px,100%);min-height:64px;padding:8px 14px;color:#fff;text-decoration:none;border:3px ridge #fff;overflow:hidden;transition:.2s}
+.ad:hover{filter:brightness(1.2) saturate(1.3);transform:scale(1.03)}
+.ad b{font-size:1.25rem;text-shadow:2px 2px #0007}
+.ad em{position:absolute;right:10px;top:50%;translate:0 -50%;padding:3px 10px;font-style:normal;font-weight:700;color:var(--ink);background:var(--gold);border:2px outset #fff;animation:blink2 1s infinite}
+.ad1{background:linear-gradient(90deg,#ff2d95,#7b2ff7,#00c2ff);background-size:200% 100%;animation:slide2 4s linear infinite alternate}
+.ad2{background:linear-gradient(90deg,#f7b500,#ff5c00)}
+.ad em.burst{width:62px;height:62px;display:grid;place-items:center;padding:0;border:0;background:#e0115f;color:#fff;clip-path:polygon(50% 0,61% 20%,82% 12%,80% 35%,100% 42%,84% 58%,96% 78%,73% 78%,66% 100%,50% 85%,34% 100%,27% 78%,4% 78%,16% 58%,0 42%,20% 35%,18% 12%,39% 20%);animation:spin 5s linear infinite}
+.counter{width:100%;margin:0;font:700 .9rem 'Courier New',monospace}
+.counter output{padding:2px 8px;color:#39ff14;background:#000;border:2px inset #888;letter-spacing:3px}
+.best{width:100%;margin:0;font-size:.8rem;opacity:.75}
+.avatar:hover,.mini:hover{animation:spin 1s linear}
+@keyframes run{to{transform:translateX(-100%)}}
+@keyframes spin{to{rotate:1turn}}
+@keyframes slide2{to{background-position:100% 0}}
+@media (max-width:700px){
+  body{grid-template:"top" auto "tick" auto "win" 1fr "foot" auto/minmax(0,1fr)}
+  footer{padding-bottom:84px}
+  .ad em{display:none}
+  .ad em.burst{display:grid;scale:.7;right:0}
+}

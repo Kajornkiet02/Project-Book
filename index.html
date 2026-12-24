@@ -9,10 +9,20 @@
 </head>
 <body>
 <header><a href="#home" class="brand">ห้องสมุดของเรา</a><button id="logout" hidden>ออกจากระบบ</button></header>
+<div class="ticker" aria-hidden="true"><i class="cd"></i><div><span>ยินดีต้อนรับสู่ห้องสมุดของเรา *** ยืมได้ครั้งละหลายเล่ม คืนภายใน 7 วัน *** หนังสือใหม่เข้าทุกสัปดาห์ *** กรุณาคืนหนังสือตรงเวลา *** ขอบคุณที่ใช้บริการ ***</span></div></div>
 <nav id="nav" hidden></nav>
 <main id="view">กำลังโหลด</main>
+<footer>
+  <a class="ad ad1" href="#books"><b>NetThai 56K</b><span>ท่องเน็ตเร็วแรง ฟรี 10 ชั่วโมงแรก!</span><em>คลิกเลย</em></a>
+  <a class="ad ad2" href="#books"><b>ยินดีด้วย!</b><span>คุณคือผู้เข้าชมคนที่ 1,000,000 คลิกรับหนังสือ 1 เล่ม</span><em class="burst">ใหม่!</em></a>
+  <p class="counter">เข้าชมจากเครื่องนี้ครั้งที่ <output id="visits">000001</output></p>
+  <p class="best">โฆษณาทั้งหมดเป็นการจำลองเพื่อตกแต่งเท่านั้น | เหมาะกับจอ 800x600</p>
+</footer>
 <p id="toast" role="status" hidden></p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+try { const n = (+localStorage.getItem('visits') || 0) + 1; localStorage.setItem('visits', n); document.getElementById('visits').textContent = String(n).padStart(6, '0'); } catch (e) {}
+</script>
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
 </body>
